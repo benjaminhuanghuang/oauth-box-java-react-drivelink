@@ -88,6 +88,13 @@ List<FileItem> list(Principal principal) {
 
 ## Frontend
 
+### Register 复用 Login
+
+registerMutation 的 onSuccess 不是直接跳转,而是 loginMutation.mutate({ email, password })——注册成功后自动拿同一份 email/password 再走一遍登录流程,不需要用户注册完再手动登录。
+开发时 Vite 在 5173 端口，后端在 8080，到时会用 Vite 的 proxy 转发 /api，让浏览器看起来是同源。
+
+### API call
+
 前端和后端同源时，浏览器会自动带 cookie，什么都不用加：
 
 ```js
@@ -97,4 +104,37 @@ if (res.status === 401) {
 }
 ```
 
-开发时 Vite 在 5173 端口，后端在 8080，到时会用 Vite 的 proxy 转发 /api，让浏览器看起来是同源。
+### Protect route (Declarative Mode)
+
+React Router 的规则是子路由能不能渲染，取决于父路由的 element 是否 渲染 `<Outlet/>`, `<Outlet/>` 在 AppLayout.tsx 里）。真正的拦截点就在 RequireAuth。
+
+```jsx
+<Routes>
+  <Route path="/login" element={<LoginPage />} />     
+  <Route element={<RequireAuth><AppLayout /></RequireAuth>}>  {/* Protect route */}
+    <Route path="/connections" element={<ConnectionsPage />} />
+  </Route>
+</Routes>
+```
+
+### Check login
+
+组件顶部 useCurrentUser() 查一次 /me，如果已经有 session（user 非空），navigate to "/connections"，登录表单都不渲染——这样已登录的人直接打开 /login 也会被弹走。
+
+### React 的 state 刷新后会清空
+
+假设登录后这样记录用户：
+
+```js
+const [user, setUser] = useState(null);
+setUser({ email: "test@example.com" });   // 登录成功后
+```
+
+state 存在当前页面的内存里。按 F5 刷新，浏览器会重新加载页面、从头运行 JavaScript，user 又变回初始值 null。所以 React 以为没人登录，但其实后端的 session 还在。
+
+不能用js code `document.cookie`检查 cookie, 因为设置了 HttpOnly，JavaScript 读不到它。cookie 还在浏览器里，发请求时也会自动带上，但是代码读不到。
+
+解决办法：页面加载时请求 /api/auth/me
+被三个地方的组件调用这个 useCurrentUser() hook 触发：RequireAuth.tsx, AppLayout.tsx,  LoginPage.tsx:13
+
+不能把登录状态存到 localStorage, 刷新后确实还在，但可能和实际不符：后端重启或 session 过期后，localStorage 仍显示已登录。直接问后端，答案才准确。
