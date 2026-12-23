@@ -35,6 +35,8 @@ public class SecurityConfig {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/auth/**"))
                 .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/api/auth/me")
+                        .authenticated()
                         .requestMatchers("/api/auth/**", "/actuator/health")
                         .permitAll()
                         .anyRequest()

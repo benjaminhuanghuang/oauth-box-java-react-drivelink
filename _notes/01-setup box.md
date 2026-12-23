@@ -3,6 +3,8 @@
 注册开发者账号免费，附带 Developer Console 的使用权限
 
 注册：account.box.com/signup/developer
+要用单独的developer 账号，如果用普通box用户账号，可以登陆，但是无法保存 app config
+
 控制台：account.box.com/developers/console
 
 Create App
@@ -13,8 +15,7 @@ Console -> New App -> Name = DriveLink，Type = User -> Create
 
 Set App Redirect URI for Spring Boot backend
 <http://localhost:8080/api/connections/box/callback>
-<http://localhost:8080/api/connections/box/oauth2callback>
-Some changes on the Configuration Page could not be saved.
+
 Application Scopes : Read / Write all files and folders
 
 ## credentials
