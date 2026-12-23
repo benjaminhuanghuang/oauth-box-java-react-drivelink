@@ -1,0 +1,43 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: drivelink
+      POSTGRES_USER: drivelink
+      POSTGRES_PASSWORD: drivelink
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U drivelink']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  drivelink-server:
+    build: ./drivelink-server
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/drivelink
+      DB_USERNAME: drivelink
+      DB_PASSWORD: drivelink
+      BOX_CLIENT_ID: ${BOX_CLIENT_ID}
+      BOX_CLIENT_SECRET: ${BOX_CLIENT_SECRET}
+      BOX_REDIRECT_URI: ${BOX_REDIRECT_URI:-http://localhost:8080/api/connections/callback}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
+    ports:
+      - '8080:8080'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  drivelink-frontend:
+    build: ./drivelink-frontend
+    ports:
+      - '5173:80'
+    depends_on:
+      - drivelink-server
+
+volumes:
+  postgres-data:
