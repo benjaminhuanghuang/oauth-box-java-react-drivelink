@@ -13,7 +13,8 @@ Console -> New App -> Name = DriveLink，Type = User -> Create
 
 Set App Redirect URI for Spring Boot backend
 <http://localhost:8080/api/connections/box/callback>
-
+<http://localhost:8080/api/connections/box/oauth2callback>
+Some changes on the Configuration Page could not be saved.
 Application Scopes : Read / Write all files and folders
 
 ## credentials
