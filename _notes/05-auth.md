@@ -1,5 +1,13 @@
 # Auth
 
+SecurityConfig 标了 @Configuration 被 DriveLinkServerApplication 的 @SpringBootApplication 组件扫描到，启动时自动加载。
+
+filterChain(HttpSecurity http) 返回的 SecurityFilterChain——Spring Boot 的 Spring Security 自动配置检测到你自定义了这个 bean，就放弃默认规则，改用这里定义的 CORS/CSRF/authorizeHttpRequests 规则，接管进 Servlet 的 filter 链，每个请求都会经过。
+
+authenticationManager(...)、passwordEncoder()、restClientBuilder()——谁的构造函数按类型声明依赖这些类型，Spring 就自动注入给谁（比如 AuthController 注入 AuthenticationManager，DaoAuthenticationProvider 和 AuthController 都注入 PasswordEncoder）
+
+## Session
+
 email + password login，Session 存在 Spring Boot 的内存里
 
 登录之后的 API call 靠 session cookie 验证，不再需要密码。

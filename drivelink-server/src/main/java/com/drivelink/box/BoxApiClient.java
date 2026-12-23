@@ -1,5 +1,7 @@
 package com.drivelink.box;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,10 +18,12 @@ public class BoxApiClient {
 
     private final RestClient restClient;
     private final BoxProperties properties;
+    private final ObjectMapper objectMapper;
 
-    public BoxApiClient(RestClient.Builder restClientBuilder, BoxProperties properties) {
+    public BoxApiClient(RestClient.Builder restClientBuilder, BoxProperties properties, ObjectMapper objectMapper) {
         this.restClient = restClientBuilder.build();
         this.properties = properties;
+        this.objectMapper = objectMapper;
     }
 
     public BoxUserInfo getCurrentUser(String accessToken) {
@@ -49,9 +53,12 @@ public class BoxApiClient {
                 .body(byte[].class);
     }
 
-    public BoxFileItem uploadFile(String accessToken, String parentFolderId, String fileName, byte[] content) {
+    public BoxFileItem uploadFile(String accessToken, String parentFolderId, String fileName, byte[] content)
+            throws JsonProcessingException {
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
-        body.add("attributes", "{\"name\":\"" + fileName + "\",\"parent\":{\"id\":\"" + parentFolderId + "\"}}");
+        String attributes =
+                objectMapper.writeValueAsString(new UploadAttributes(fileName, new UploadAttributes.Parent(parentFolderId)));
+        body.add("attributes", attributes);
 
         ByteArrayResource fileResource = new ByteArrayResource(content) {
             @Override
@@ -73,5 +80,10 @@ public class BoxApiClient {
                 .body(BoxFolderListing.class);
 
         return response == null || response.entries().isEmpty() ? null : response.entries().get(0);
+    }
+
+    private record UploadAttributes(String name, Parent parent) {
+        private record Parent(String id) {
+        }
     }
 }

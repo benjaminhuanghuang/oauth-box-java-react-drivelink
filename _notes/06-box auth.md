@@ -57,3 +57,79 @@ currentUser(accessToken)：用 token 调用 Box API，查出这是谁的账号
 
 - GET /start：授权的起点。生成随机 state 存进 session，然后把浏览器跳转到 Box
 - GET /callback：授权的终点。用户同意后，Box 会让浏览器跳回这里
+
+## save token to table box_connections
+
+BoxConnectionController.callback()   拿到 token
+  → BoxConnectionService.save()      组织保存过程
+      → TokenCipher.encrypt()        加密
+      → BoxConnection                对应表里的一行
+      → BoxConnectionRepository      执行 INSERT 或 UPDATE
+          → box_connections 表
+
+每次调用 Box API 时带上 access token：
+
+```txt
+GET https://api.box.com/2.0/folders/0/items
+Authorization: Bearer <access token>
+```
+
+access token：真正用来调用 API，60 分钟后过期
+refresh token：不能访问文件，只用来换新的 access token
+
+## Refresh token
+
+token 每小时过期, 每次调用 Box 前检查过期时间，快过期就用 refresh token 换新的并保存。用户完全感觉不到。
+
+```java
+@Transactional
+public String getValidAccessToken(UUID userId) {
+```
+
+```sh
+curl -X POST https://api.box.com/oauth2/token \
+  -d "grant_type=refresh_token" \
+  -d "refresh_token=旧的_REFRESH_TOKEN" \
+  -d "client_id=..." -d "client_secret=..."
+```
+
+在 DBeaver 里让 token "过期"：
+
+```sql
+UPDATE box_connections SET access_token_expires_at = now() - interval '1 hour';
+```
+
+登录后打开 /api/connections/box/me，应正常返回你的 Box 账号，并且表里的 access_token_expires_at 变成大约 1 小时后。这就说明自动刷新成功了。
+
+## 处理并发：多个请求同时刷新
+
+Box 的 refresh token 只能用一次。假设页面同时发出两个请求，正好 token 过期：
+做法：加锁，让它们排队：
+请求 A：拿到锁 → 刷新 → 保存新 token → 释放锁
+请求 B：等待 → 拿到锁 → 发现 token 已经是新的 → 直接用
+
+```java
+@Lock(LockModeType.PESSIMISTIC_WRITE)
+@Query("select c from BoxConnection c where c.userId = :userId")
+Optional<BoxConnection> findByUserIdForUpdate(UUID userId);
+```
+
+@Lock 不是一个通用的方法锁注解，它是 Spring Data JPA 专门为查询方法设计的——作用是告诉 Hibernate "把这个方法生成的 SQL 查询改写成 SELECT ... FOR UPDATE"。它只在 repository 接口的查询方法上有意义，因为 Spring Data JPA 只会在这类方法上去解析方法名/注解、生成对应的 JPQL/SQL 并应用锁模式。
+
+@Lock(PESSIMISTIC_WRITE) 负责"让 B 的查询真的被挡住、排队等待"
+
+@Transactional 负责"让 A 的锁一直持有到它把新 token 写完为止"。去掉任何一个，并发场景下都会出现竞态。
+
+## 处理 invalid_grant
+
+refresh token 也失效了
+
+问题：invalid_grant 是 Box 返回的错误，意思是"这个 refresh token 不能用了"。常见原因：
+
+用户在 Box 里取消了授权
+超过 60 天没有使用
+这个 token 已经用过了
+
+这时需要请用户重新授权。
+
+做法：把状态改成 RECONNECT_REQUIRED，后端返回 409，前端显示 "Reconnect Box" 按钮。
