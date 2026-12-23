@@ -1,0 +1,25 @@
+@baseUrl = http://localhost:8080/api/auth
+
+### Register
+POST {{baseUrl}}/register
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Login (REST Client keeps the Set-Cookie from this response and resends it below)
+POST {{baseUrl}}/login
+Content-Type: application/json
+
+{
+  "email": "test@example.com",
+  "password": "password123"
+}
+
+### Me (authenticated — uses the session cookie from Login above)
+GET {{baseUrl}}/me
+
+### Me (unauthenticated — run "Rest Client: Clear Cookies" first to drop the session, expect 401)
+GET {{baseUrl}}/me

@@ -1,10 +1,13 @@
 spring:
   application:
     name: drivelink-server
+  # load KEY=value from .env
+  config:
+    import: "optional:file:.env[.properties]"
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/drivelink}
-    username: ${DB_USERNAME:drivelink}
-    password: ${DB_PASSWORD:drivelink}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
   jpa:
     hibernate:
       ddl-auto: validate
