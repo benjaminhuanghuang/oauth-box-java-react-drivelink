@@ -21,10 +21,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(response.status, body?.code, body?.message ?? response.statusText)
   }
 
-  if (response.status === 204) {
-    return undefined as T
-  }
-  return response.json() as Promise<T>
+  const text = await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }
 
 export const api = {

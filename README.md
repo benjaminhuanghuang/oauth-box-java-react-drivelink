@@ -4,6 +4,11 @@ DriveLink is a web app that connects to a user's Box account through OAuth 2.0, 
 
 The project focuses on building a secure, reliable third-party integration.
 
+There are two layers of authentication throughout the project:
+
+- Browser to backend: session cookie
+- DriveLink backend to Box API: Authorization: Bearer box-access-token
+
 ## Features
 
 - Connect and disconnect a Box account
